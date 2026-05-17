@@ -1,0 +1,231 @@
+---
+import { formatHorario } from '../../lib/formatters'
+
+interface Servicio {
+  id: string
+  nombre: string
+}
+
+interface Horario {
+  id: string
+  fecha: string
+  hora_inicio: string
+  hora_fin: string
+}
+
+interface Props {
+  servicios: Servicio[] | null
+  horarios: Horario[] | null
+  success: boolean
+  error?: string | null
+}
+
+const { servicios, horarios, success, error } = Astro.props
+
+const serviciosList: Servicio[] = servicios ?? []
+const horariosList: Horario[] = horarios ?? []
+
+const inputClass =
+  'w-full h-[44px] bg-surface-container-low border border-outline-variant/50 rounded-full px-6 font-body text-body focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary placeholder:text-outline'
+
+const selectClass = `${inputClass} appearance-none cursor-pointer`
+---
+
+<section id="contacto" class="bg-surface-container-lowest py-20 md:py-section-padding-y px-margin-mobile md:px-gutter">
+  <div class="max-w-xl mx-auto">
+    <h2 class="font-display-lg text-display-lg text-on-surface text-center mb-10">Agenda tu Cita</h2>
+
+    {error && (
+      <p class="text-error font-body text-body text-center mb-6" role="alert">
+        {error === 'missing_fields'
+          ? 'Por favor completa todos los campos requeridos.'
+          : 'Ocurrió un error al agendar tu cita. Intenta de nuevo.'}
+      </p>
+    )}
+
+    <form method="POST" action="/api/reservar" class="space-y-4">
+      <div>
+        <label for="nombre_paciente" class="sr-only">Nombre completo</label>
+        <input
+          type="text"
+          id="nombre_paciente"
+          name="nombre_paciente"
+          placeholder="Nombre completo"
+          required
+          class={inputClass}
+        />
+      </div>
+
+      <div>
+        <label for="telefono_paciente" class="sr-only">Teléfono</label>
+        <input
+          type="tel"
+          id="telefono_paciente"
+          name="telefono_paciente"
+          placeholder="Teléfono"
+          required
+          class={inputClass}
+        />
+      </div>
+
+      <div class="relative">
+        <label for="email_paciente" class="sr-only">Correo electrónico</label>
+        <input
+          type="email"
+          id="email_paciente"
+          name="email_paciente"
+          placeholder="Correo electrónico"
+          required
+          autocomplete="email"
+          inputmode="email"
+          class={`${inputClass} pr-12`}
+        />
+        <span id="email-icon" class="absolute right-4 top-1/2 -translate-y-1/2 material-symbols-outlined text-xl hidden"></span>
+        <p id="email-msg" class="font-utility text-utility mt-1.5 px-4 hidden"></p>
+      </div>
+
+      <div>
+        <label for="servicio_id" class="sr-only">Servicio de interés</label>
+        <select id="servicio_id" name="servicio_id" required class={selectClass}>
+          <option value="" disabled selected>Servicio de interés</option>
+          {serviciosList.map((servicio: Servicio) => (
+            <option value={servicio.id}>{servicio.nombre}</option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label for="horario_id" class="sr-only">Seleccionar horario</label>
+        <select id="horario_id" name="horario_id" required class={selectClass}>
+          <option value="" disabled selected>Seleccionar horario</option>
+          {horariosList.map((horario: Horario) => (
+            <option value={horario.id}>
+              {formatHorario(horario.fecha, horario.hora_inicio)}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <button
+        type="submit"
+        class="w-full mt-4 bg-primary-container text-on-primary font-button-large text-button-large px-8 py-4 rounded-full active:scale-95 transition-transform duration-150 hover:opacity-90"
+      >
+        Confirmar Cita
+      </button>
+    </form>
+  </div>
+</section>
+
+<!-- Modal de confirmación — se abre automáticamente tras el POST exitoso -->
+<dialog id="cita-success-modal" class="site-modal cita-success-modal">
+  <div class="site-modal__panel">
+    <span class="material-symbols-outlined text-primary-fixed text-5xl mb-4 block text-center" style="font-size:3rem">event_available</span>
+    <h3 class="font-display-md text-display-md text-on-surface text-center mb-3">¡Cita pendiente!</h3>
+    <p class="font-body text-body text-on-surface-variant text-center mb-8">
+      Tu cita quedó registrada y está <strong>pendiente de confirmación</strong>. Revisa tu correo electrónico — te avisaremos en cuanto sea confirmada.
+    </p>
+    <button
+      type="button"
+      id="cita-modal-close"
+      class="w-full bg-primary-container text-on-primary font-button-large text-button-large px-8 py-4 rounded-full active:scale-95 transition-transform duration-150 hover:opacity-90"
+    >
+      Entendido
+    </button>
+  </div>
+</dialog>
+
+{success && (
+  <script>
+    const modal = document.getElementById('cita-success-modal') as HTMLDialogElement | null
+    modal?.showModal()
+    document.body.style.overflow = 'hidden'
+  </script>
+)}
+
+<script>
+  // ── Email validation ─────────────────────────────────────────────────────────
+  // RFC 5322-like regex: requires a real TLD (at least 2 chars) and no spaces
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+  const emailInput = document.getElementById('email_paciente') as HTMLInputElement | null
+  const emailIcon  = document.getElementById('email-icon') as HTMLElement | null
+  const emailMsg   = document.getElementById('email-msg')  as HTMLElement | null
+
+  function validateEmail(value: string): 'empty' | 'invalid' | 'valid' {
+    if (!value) return 'empty'
+    return EMAIL_RE.test(value.trim()) ? 'valid' : 'invalid'
+  }
+
+  function applyEmailState(state: 'empty' | 'invalid' | 'valid') {
+    if (!emailInput || !emailIcon || !emailMsg) return
+
+    // Reset
+    emailInput.classList.remove('border-error', 'border-primary', 'ring-1', 'ring-error', 'ring-primary')
+    emailIcon.classList.add('hidden')
+    emailMsg.classList.add('hidden')
+    emailMsg.textContent = ''
+
+    if (state === 'valid') {
+      emailInput.classList.add('border-primary', 'ring-1', 'ring-primary')
+      emailIcon.textContent = 'check_circle'
+      emailIcon.className = 'absolute right-4 top-1/2 -translate-y-1/2 material-symbols-outlined text-xl text-primary'
+      emailMsg.className = 'font-utility text-utility mt-1.5 px-4 text-primary'
+      emailMsg.textContent = 'Correo válido'
+      emailMsg.classList.remove('hidden')
+    } else if (state === 'invalid') {
+      emailInput.classList.add('border-error', 'ring-1', 'ring-error')
+      emailIcon.textContent = 'error'
+      emailIcon.className = 'absolute right-4 top-1/2 -translate-y-1/2 material-symbols-outlined text-xl text-error'
+      emailMsg.className = 'font-utility text-utility mt-1.5 px-4 text-error'
+      emailMsg.textContent = 'Ingresa un correo válido (ej: nombre@dominio.com)'
+      emailMsg.classList.remove('hidden')
+    }
+  }
+
+  // Validate on blur (when the user leaves the field)
+  emailInput?.addEventListener('blur', () => {
+    applyEmailState(validateEmail(emailInput.value))
+  })
+
+  // Revalidate live once the user has already touched the field
+  let emailTouched = false
+  emailInput?.addEventListener('focus', () => { emailTouched = true })
+  emailInput?.addEventListener('input', () => {
+    if (emailTouched && emailInput.value.length > 0) {
+      applyEmailState(validateEmail(emailInput.value))
+    }
+    if (emailInput.value.length === 0) applyEmailState('empty')
+  })
+
+  // Block submit if email is invalid
+  emailInput?.closest('form')?.addEventListener('submit', (e) => {
+    const state = validateEmail(emailInput?.value ?? '')
+    if (state !== 'valid') {
+      e.preventDefault()
+      applyEmailState(state === 'empty' ? 'invalid' : state)
+      emailInput?.focus()
+    }
+  })
+
+  // ── Success modal ─────────────────────────────────────────────────────────────
+  const modal = document.getElementById('cita-success-modal') as HTMLDialogElement | null
+
+  function closeModal() {
+    modal?.close()
+    document.body.style.overflow = ''
+    const url = new URL(window.location.href)
+    url.searchParams.delete('success')
+    window.history.replaceState({}, '', url.pathname + url.hash)
+  }
+
+  document.getElementById('cita-modal-close')?.addEventListener('click', closeModal)
+
+  modal?.addEventListener('click', (e) => {
+    if (e.target === modal) closeModal()
+  })
+
+  modal?.addEventListener('cancel', (e) => {
+    e.preventDefault()
+    closeModal()
+  })
+</script>

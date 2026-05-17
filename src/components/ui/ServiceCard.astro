@@ -1,0 +1,15 @@
+---
+interface Props {
+  icon: string
+  title: string
+  description: string
+}
+
+const { icon, title, description } = Astro.props
+---
+
+<article class="bg-inverse-surface border border-outline-variant/20 rounded-xl p-8 hover:border-primary-fixed/50 transition-colors">
+  <span class="material-symbols-outlined text-primary-fixed text-4xl mb-4 block">{icon}</span>
+  <h3 class="font-body text-body font-semibold text-on-primary mb-2">{title}</h3>
+  <p class="font-utility text-utility text-surface-variant">{description}</p>
+</article>

@@ -1,0 +1,140 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro'
+import { supabase } from '../lib/supabase'
+import { formatHorario } from '../lib/formatters'
+
+const token = Astro.url.searchParams.get('token')
+
+if (!token) return Astro.redirect('/')
+
+type Status = 'success' | 'already_confirmed' | 'expired' | 'invalid'
+
+interface CitaData {
+  id: string
+  estado: string
+  token_usado: boolean
+  nombre_paciente: string
+  horario?: { fecha: string; hora_inicio: string } | null
+  servicio?: { nombre: string } | null
+}
+
+const { data: cita, error } = await supabase
+  .from('cita')
+  .select('id, estado, token_usado, nombre_paciente, horario:horario_id(fecha, hora_inicio), servicio:servicio_id(nombre)')
+  .eq('token_confirmacion', token)
+  .single<CitaData>()
+
+let status: Status
+
+if (error || !cita) {
+  status = 'invalid'
+} else if (cita.estado === 'Confirmada' || cita.token_usado) {
+  status = 'already_confirmed'
+} else if (cita.estado === 'Cancelada') {
+  status = 'expired'
+} else {
+  const { error: updateError } = await supabase
+    .from('cita')
+    .update({ estado: 'Confirmada', token_usado: true })
+    .eq('id', cita.id)
+
+  status = updateError ? 'invalid' : 'success'
+}
+
+const horarioData = cita?.horario as { fecha: string; hora_inicio: string } | null | undefined
+const servicioData = cita?.servicio as { nombre: string } | null | undefined
+
+const fechaFormateada = horarioData
+  ? formatHorario(horarioData.fecha, horarioData.hora_inicio)
+  : null
+
+const servicioNombre = servicioData?.nombre ?? null
+
+const config: Record<Status, {
+  icon: string
+  iconColor: string
+  title: string
+  body: string
+  btnLabel: string
+  btnHref: string
+}> = {
+  success: {
+    icon: 'check_circle',
+    iconColor: '#004e9f',
+    title: '¡Cita confirmada!',
+    body: 'Tu cita ha sido confirmada exitosamente. Te esperamos en el consultorio.',
+    btnLabel: 'Volver al inicio',
+    btnHref: '/',
+  },
+  already_confirmed: {
+    icon: 'event_available',
+    iconColor: '#004e9f',
+    title: 'Ya confirmada',
+    body: 'Esta cita ya había sido confirmada anteriormente. ¡Nos vemos pronto!',
+    btnLabel: 'Volver al inicio',
+    btnHref: '/',
+  },
+  expired: {
+    icon: 'event_busy',
+    iconColor: '#ba1a1a',
+    title: 'Cita cancelada',
+    body: 'Esta cita fue cancelada porque no fue confirmada a tiempo. Puedes agendar una nueva cuando gustes — el horario ya fue liberado.',
+    btnLabel: 'Agendar nueva cita',
+    btnHref: '/#contacto',
+  },
+  invalid: {
+    icon: 'link_off',
+    iconColor: '#ba1a1a',
+    title: 'Enlace inválido',
+    body: 'El enlace de confirmación no es válido o ya expiró. Si crees que es un error, intenta agendar de nuevo.',
+    btnLabel: 'Volver al inicio',
+    btnHref: '/',
+  },
+}
+
+const { icon, iconColor, title, body, btnLabel, btnHref } = config[status]
+---
+
+<BaseLayout title="Confirmar cita — Dental Sonrisa" description="Confirmación de cita en Dental Sonrisa">
+  <main class="min-h-screen bg-surface-container-lowest flex flex-col items-center justify-center px-margin-mobile py-20">
+
+    <a href="/" class="flex items-center gap-2 mb-10 text-on-surface-variant hover:text-on-surface transition-colors">
+      <img src="/favicon.svg" alt="Dental Sonrisa" class="h-8 w-8" />
+      <span class="font-display-md text-display-md font-semibold">Dental Sonrisa</span>
+    </a>
+
+    <div class="w-full max-w-md bg-white rounded-xl p-8 shadow-product text-center">
+
+      <span class="material-symbols-outlined block mb-4" style={`color:${iconColor};font-size:3rem`}>
+        {icon}
+      </span>
+
+      <h1 class="font-display-md text-display-md text-on-surface mb-3">{title}</h1>
+      <p class="font-body text-body text-on-surface-variant mb-6">{body}</p>
+
+      {(fechaFormateada || servicioNombre) && (
+        <div class="bg-surface-container-low rounded-xl px-5 py-4 mb-6 text-left">
+          {fechaFormateada && (
+            <p class="font-body text-body text-on-surface mb-1">
+              📅 <strong>{fechaFormateada}</strong>
+            </p>
+          )}
+          {servicioNombre && (
+            <p class="font-body text-body text-on-surface">
+              🦷 {servicioNombre}
+            </p>
+          )}
+        </div>
+      )}
+
+      <a
+        href={btnHref}
+        class="inline-block w-full bg-primary-container text-on-primary font-button-large text-button-large px-8 py-4 rounded-full active:scale-95 transition-transform duration-150 hover:opacity-90"
+      >
+        {btnLabel}
+      </a>
+
+    </div>
+
+  </main>
+</BaseLayout>

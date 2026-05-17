@@ -1,0 +1,45 @@
+---
+import ServiceCard from '../ui/ServiceCard.astro'
+
+const services = [
+  {
+    icon: 'cleaning_services',
+    title: 'Limpieza',
+    description: 'Profilaxis profesional para mantener tus dientes sanos y brillantes.',
+  },
+  {
+    icon: 'sentiment_satisfied',
+    title: 'Ortodoncia',
+    description: 'Alineación dental con brackets o alineadores transparentes Invisalign.',
+  },
+  {
+    icon: 'wb_sunny',
+    title: 'Blanqueamiento',
+    description: 'Tratamientos estéticos para una sonrisa más blanca y radiante.',
+  },
+  {
+    icon: 'view_in_ar',
+    title: 'Implantes',
+    description: 'Reemplazo de piezas dentales con tecnología de implantes de titanio.',
+  },
+  {
+    icon: 'healing',
+    title: 'Endodoncia',
+    description: 'Tratamiento de conducto para salvar dientes dañados o infectados.',
+  },
+  {
+    icon: 'radiology',
+    title: 'Radiografías',
+    description: 'Diagnóstico por imagen digital de alta precisión y baja radiación.',
+  },
+]
+---
+
+<section id="servicios" class="bg-brand-dark py-20 md:py-section-padding-y px-margin-mobile md:px-gutter">
+  <h2 class="font-display-lg text-display-lg text-on-primary text-center mb-16">Nuestros Servicios</h2>
+  <div class="max-w-max-width mx-auto grid grid-cols-1 md:grid-cols-3 gap-8">
+    {services.map((service) => (
+      <ServiceCard icon={service.icon} title={service.title} description={service.description} />
+    ))}
+  </div>
+</section>
